@@ -3,7 +3,7 @@ import { parseError, previewRepair } from './api';
 import { DnaButton } from './DnaButton';
 import { Icon } from './Icon';
 
-export function RepairPreview({ finding, source, stale, applyPatch }) {
+export function RepairPreview({ finding, source, stale, applyPatch, mode = 'general' }) {
   const active = useRef(null);
   const [pending, setPending] = useState(false);
   const [preview, setPreview] = useState(null);
@@ -18,7 +18,7 @@ export function RepairPreview({ finding, source, stale, applyPatch }) {
     setError('');
     setPreview(null);
     try {
-      const patch = await previewRepair(source, finding, controller.signal);
+      const patch = await previewRepair(source, finding, controller.signal, mode);
       if (!controller.signal.aborted) {
         setPreview(patch);
       }
@@ -48,7 +48,13 @@ export function RepairPreview({ finding, source, stale, applyPatch }) {
           <p>{preview.explanation}</p>
           <figure className="patch-diff">
             <figcaption>Before and after</figcaption>
-            <pre><code className="patch-before"><span>− </span>{preview.before}</code><code className="patch-after"><span>+ </span>{preview.after}</code></pre>
+            {preview.changes ? (
+              preview.changes.map((c) => (
+                <pre key={c.line}><code className="patch-before"><span>− L{c.line}: </span>{c.before}</code><code className="patch-after"><span>+ L{c.line}: </span>{c.after}</code></pre>
+              ))
+            ) : (
+              <pre><code className="patch-before"><span>− </span>{preview.before}</code><code className="patch-after"><span>+ </span>{preview.after}</code></pre>
+            )}
           </figure>
           <ul className="patch-checks" aria-label="Validation checks">
             {[

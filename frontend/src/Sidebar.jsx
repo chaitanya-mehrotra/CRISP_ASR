@@ -1,20 +1,22 @@
 import React from 'react';
 import { DnaButton } from './DnaButton';
-import { examples } from './examples';
+import { bankingExamples } from './bankingExamples';
 import { Icon } from './Icon';
 
 const pages = [
   { id: 'workspace', title: 'Workspace', icon: 'workspace' },
+  { id: 'banking-demo', title: 'Banking Demos', icon: 'shield' },
+  { id: 'benchmarks', title: 'Benchmarks', icon: 'tree' },
   { id: 'history', title: 'Session history', icon: 'history' },
   { id: 'rules', title: 'Rule scope', icon: 'shield' },
-  { id: 'guide', title: 'Student guide', icon: 'tree' },
+  { id: 'guide', title: 'Platform guide', icon: 'tree' },
 ];
 
 const demos = [
-  ['session_tokens.py', 'Weak randomness'],
-  ['yaml_config.py', 'YAML loader'],
-  ['fixed_command.py', 'Shell command'],
-].map(([name, label]) => ({ example: examples.find((item) => item.name === name), label }));
+  ['otp_service.py', 'OTP Generation'],
+  ['ledger_db.py', 'Ledger SQLi & DB'],
+  ['payment_gateway_api.py', 'Gateway TLS & API'],
+].map(([name, label]) => ({ example: bankingExamples.find((item) => item.name === name), label }));
 
 export function Sidebar({ page, setPage, file, analysis, stale, busy, runDemo, showFindings }) {
   const findings = analysis?.result?.findings.length ?? 0;

@@ -13,6 +13,7 @@ class SourceEdit:
     replacement: str
     explanation: str
     guided: bool = False
+    prepend_import: str | None = None
 
     def apply(self, line: str) -> str:
         # CPython AST columns are UTF-8 byte offsets.

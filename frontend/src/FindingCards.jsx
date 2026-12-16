@@ -28,11 +28,20 @@ export function FixExample({ example }) {
   );
 }
 
-function FindingCard({ finding, stale, jumpToLine, source, applyPatch }) {
+function FindingCard({ finding, stale, jumpToLine, source, applyPatch, mode }) {
+  const isBusinessLogic = finding.detection_type === 'potential_business_logic';
   return (
     <details className="finding-card">
       <summary>
-        <span className="finding-label"><strong>{finding.title}</strong><small>{finding.id} · Line {finding.line}, column {finding.column}</small></span>
+        <span className="finding-label">
+          <strong>{finding.title}</strong>
+          <small>
+            {finding.id} · {finding.category || 'General'} · Line {finding.line}, column {finding.column}
+          </small>
+        </span>
+        <span className={`detection-pill ${isBusinessLogic ? 'pill-logic' : 'pill-confirmed'}`}>
+          {isBusinessLogic ? 'Manual Logic Review' : 'Confirmed Pattern'}
+        </span>
         <Severity value={finding.severity} />
         <Icon name="chevron" size={15} />
       </summary>
@@ -43,31 +52,42 @@ function FindingCard({ finding, stale, jumpToLine, source, applyPatch }) {
             Highlight source
           </DnaButton>
         </div>
-        <h3>Why it matters</h3>
+        {finding.standards?.length > 0 && (
+          <div className="standards-row">
+            {finding.standards.map((std) => <span className="std-chip" key={std}>{std}</span>)}
+          </div>
+        )}
+        <h3>Explanation</h3>
         <p>{finding.risk}</p>
+        {finding.financial_impact && (
+          <>
+            <h3>Potential Financial Impact</h3>
+            <p className="financial-impact-text">{finding.financial_impact}</p>
+          </>
+        )}
         <FindingLesson finding={finding} />
-        <h3>How to fix it</h3>
+        <h3>Recommended Solution</h3>
         <p>{finding.fix}</p>
         {finding.repairable
           ? <>
-            {finding.repair_mode === 'guided' && <p className="manual-review">Guided preview · review behavior before applying</p>}
-            <RepairPreview {...{ finding, source, stale, applyPatch }} />
+            {finding.repair_mode === 'guided' && <p className="manual-review">Guided preview · verify behavior & precision before applying</p>}
+            <RepairPreview {...{ finding, source, stale, applyPatch, mode }} />
           </>
-          : <p className="manual-review">Manual review</p>}
+          : <p className="manual-review">Manual review required (not auto-rewritten)</p>}
         <FixExample example={finding.example} />
       </div>
     </details>
   );
 }
 
-export function FindingCards({ findings, stale, jumpToLine, source, applyPatch }) {
+export function FindingCards({ findings, stale, jumpToLine, source, applyPatch, mode }) {
   const [filter, setFilter] = useState('all');
   const visible = findings.filter((finding) => filter === 'all' || finding.severity === filter);
 
   if (!findings.length) return (
     <div className="findings-empty">
       <Icon name="check" />
-      <div><strong>No patterns flagged</strong><p>The scanner found no matching patterns in this source. Other weaknesses may still be present.</p></div>
+      <div><strong>No patterns flagged</strong><p>The AST scanner found no matching patterns in this source. Static analysis does not guarantee complete financial security.</p></div>
     </div>
   );
 
@@ -78,14 +98,16 @@ export function FindingCards({ findings, stale, jumpToLine, source, applyPatch }
         <label className="example-select">
           <select aria-label="Filter by severity" value={filter} onChange={(event) => setFilter(event.target.value)}>
             <option value="all">All severities</option>
+            <option value="critical">Critical severity</option>
             <option value="high">High severity</option>
             <option value="medium">Medium severity</option>
+            <option value="low">Low severity</option>
           </select>
           <Icon name="chevron" size={15} />
         </label>
       </div>
       {visible.map((finding) => (
-        <FindingCard key={`${finding.id}-${finding.line}-${finding.column}`} {...{ finding, stale, jumpToLine, source, applyPatch }} />
+        <FindingCard key={`${finding.id}-${finding.line}-${finding.column}`} {...{ finding, stale, jumpToLine, source, applyPatch, mode }} />
       ))}
       {!visible.length && <p className="notice">No findings at this severity.</p>}
     </div>

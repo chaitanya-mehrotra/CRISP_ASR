@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 class SourceRequest(BaseModel):
     source: str = Field(min_length=1, max_length=100_000)
+    mode: Literal["general", "fintech"] = "general"
 
 
 class OutlineEntry(BaseModel):
@@ -16,10 +17,15 @@ class OutlineEntry(BaseModel):
 class RuleInfo(BaseModel):
     id: str
     title: str
-    severity: Literal["high", "medium"]
+    severity: Literal["critical", "high", "medium", "low"]
     risk: str
     fix: str
     example: str
+    category: str = "General Python Security"
+    financial_impact: str = ""
+    cwe: str = ""
+    standards: list[str] = Field(default_factory=list)
+    detection_type: Literal["confirmed_pattern", "potential_business_logic"] = "confirmed_pattern"
 
 
 class Finding(RuleInfo):
@@ -37,6 +43,7 @@ class Finding(RuleInfo):
 
 
 class ParseResult(BaseModel):
+    mode: Literal["general", "fintech"] = "general"
     node_count: int
     structure: dict[str, int]
     node_types: dict[str, int]
@@ -46,7 +53,7 @@ class ParseResult(BaseModel):
 
 
 class RepairRequest(SourceRequest):
-    rule_id: str = Field(min_length=1, max_length=12)
+    rule_id: str = Field(min_length=1, max_length=32)
     line: int = Field(ge=1)
     column: int = Field(ge=1)
 
@@ -55,6 +62,13 @@ class ValidationChecks(BaseModel):
     syntax: bool
     compilation: bool
     rescan: bool
+
+
+class RepairChange(BaseModel):
+    line: int
+    before: str
+    after: str
+    notes: list[str]
 
 
 class RepairPreview(BaseModel):
@@ -69,13 +83,7 @@ class RepairPreview(BaseModel):
     target_resolved: bool
     new_findings: int
     explanation: str
-
-
-class RepairChange(BaseModel):
-    line: int
-    before: str
-    after: str
-    notes: list[str]
+    changes: list[RepairChange] | None = None
 
 
 class BatchRepairPreview(BaseModel):

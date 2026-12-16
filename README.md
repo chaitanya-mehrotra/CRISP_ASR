@@ -1,6 +1,76 @@
-# CRISPR-ASR
+# CRISPR-ASR: AST-Based Automated Vulnerability Detection and Software Repair for FinTech and Banking Applications
 
-Team HelixForge's AST-based automated software repair research prototype. The analysis workspace includes a Monaco Python editor backed by FastAPI.
+Team HelixForge's AST-based automated software security analysis and repair platform, enhanced for Python-based banking, digital payment, wallet, and financial API applications. The workspace includes a Monaco Python editor backed by FastAPI, an interactive Security Dashboard, 7 synthetic banking demonstrations, and a reproducible research benchmark suite.
+
+## FinTech and Banking Problem Statement
+
+Python is widely used in FinTech backends, payment gateways, ledger services, and financial APIs. Vulnerabilities such as predictable OTP generation (`random`), binary floating-point arithmetic on monetary values (`float`), SQL injection in ledger queries, hardcoded API/database credentials, disabled TLS verification, and sensitive data logging (PINs, CVVs, tokens) can lead to direct financial loss, unauthorized transfers, and regulatory breaches.
+
+## Project Objectives
+
+- Detect both **confirmed insecure code patterns** and **potential business-logic flaws** in Python banking/FinTech code using deterministic AST analysis.
+- Preserve all existing General Python Security rules (`CWE-95`, `CWE-78`, `CWE-502`, `CWE-330`, `CWE-295`, `CWE-327`, `CWE-367`, `CWE-732`) and backward-compatible APIs.
+- Provide safe, deterministic, previewable AST-based repairs with syntax, compilation, and re-scan verification without executing arbitrary uploaded code.
+- Map findings to CWE, OWASP Top 10, OWASP API Security Top 10, and PCI DSS security principles.
+- Evaluate detection and repair quality reproducibly using a labelled synthetic FinTech benchmark dataset.
+
+## System Architecture
+
+```mermaid
+flowchart LR
+    UI["React + Monaco Frontend<br/>(Security Dashboard, Banking Demos, Benchmark View)"] -->|POST /api/parse?mode=fintech| API["FastAPI Backend"]
+    API --> Parser["AST Parser & Symbol Resolver<br/>(parser.py, symbols.py)"]
+    Parser --> General["General Security Rules<br/>(rules.py: 8 CWEs)"]
+    Parser --> FinTech["FinTech & Banking Rules<br/>(fintech_rules.py: 17 Rules)"]
+    API -->|POST /api/repair-preview| Repair["Repair Engine<br/>(repair.py, repair_templates.py, fintech_repairs.py)"]
+    Repair --> Verify["Verification Gate<br/>(Syntax, Compile, Re-scan)"]
+    API -->|GET /api/benchmark| Bench["Benchmark Runner<br/>(benchmark.py + 26-case Synthetic Dataset)"]
+```
+
+## Domain-Specific Vulnerability Categories (FinTech Mode)
+
+| Category | Rule IDs | Coverage | Auto-Repair |
+|---|---|---|---|
+| **Authentication & Authorization** | `FIN-AUTH-001`..`005` | Weak OTP, weak session token, insecure PIN/password hashing, hardcoded API keys, missing auth check | `FIN-AUTH-001`, `002`, `004` |
+| **Financial Transactions** | `FIN-TXN-001`..`004` | Floating-point monetary arithmetic, missing amount validation, non-atomic balance update, missing idempotency | `FIN-TXN-001` (`Decimal`) |
+| **Database Security** | `FIN-DB-001`..`002` | Unsafe dynamic SQL query construction, hardcoded DB credentials/URIs | `FIN-DB-001`, `002` |
+| **Cryptography & Communication** | `FIN-CRYPTO-001`..`003` | Weak hash algorithms, hardcoded signing keys, disabled TLS verification | `FIN-CRYPTO-002`, `003` |
+| **Privacy & Data Protection** | `FIN-PRIV-001`..`003` | Sensitive data in logs, unsafe API responses exposing secrets/CVV, cleartext sensitive storage | `FIN-PRIV-001` (Redaction) |
+
+> **Important Distinction:** Confirmed patterns (e.g., `verify=False`, `float` in monetary expressions, hardcoded keys, f-string SQL) are distinguished from `potential_business_logic` findings (e.g., missing authorization, missing idempotency, non-atomic balance updates), which are presented for manual review and never blindly rewritten.
+
+## Banking Demonstration Walkthrough
+
+1. Open **Banking Demos** in the sidebar.
+2. Select any of the 7 synthetic modules (`bank_auth.py`, `otp_service.py`, `balance_manager.py`, `fund_transfer.py`, `digital_wallet.py`, `ledger_db.py`, `payment_gateway_api.py`).
+3. Click **Load & Analyze in FinTech Mode** to inspect the code, Security Dashboard metrics, and categorized findings.
+4. Expand any repairable finding and click **Preview repair** (or **Preview available repairs** for batch mode) to inspect the diff and validation checks (`syntax`, `compilation`, `rescan`).
+5. Click **Apply and re-scan** to update the editor buffer and re-verify.
+6. Click **Download Security Report** to export the JSON report containing severity counts, financial impact, verification results, and unresolved manual-review items.
+
+## Testing & Reproducible Benchmark Results
+
+Run the full backend test suite (86 tests covering general rules, FinTech rules, repairs, verification, auth, and benchmarking):
+
+```powershell
+cd backend
+python -m pytest -v
+```
+
+Run the reproducible FinTech benchmark (`26` labelled synthetic cases: `19` insecure, `7` secure controls) via `GET /api/benchmark` or the **Benchmarks** tab in the UI. Observed results:
+
+- **Accuracy:** 100.0% (`TP=19, TN=7, FP=0, FN=0`)
+- **Precision / Recall / F1-Score:** 1.0 / 1.0 / 1.0
+- **False Positive Rate:** 0.0%
+- **Automated Repair Success Rate:** 100.0% (`11/11` repairable cases verified)
+- **Functional Correctness After Repair:** 100.0% (`10/10` isolated `-I` subprocess tests passed)
+- **Average Execution Time:** ~`0.49 ms` analysis / ~`0.66 ms` repair
+
+## Limitations & Future Scope
+
+- **Not a Compliance Certification:** CRISPR-ASR is a developer-focused static analysis and repair tool. It does **not** certify PCI DSS compliance, regulatory readiness, or complete application security.
+- **Intra-procedural Scope:** AST analysis operates per-file and does not perform cross-file taint tracking or runtime penetration testing.
+- **Future Scope:** Multi-file project call-graph analysis, SARIF export, and CI/CD pre-commit integration.
 
 ## Windows setup
 

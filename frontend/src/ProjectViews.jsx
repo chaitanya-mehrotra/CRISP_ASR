@@ -39,13 +39,24 @@ export function RuleScope() {
 
   return (
     <>
-      <div className="page-heading"><div><h1>Rule scope</h1><p>See what each AST check looks for and how to address a finding.</p></div></div>
+      <div className="page-heading"><div><h1>Rule scope</h1><p>Explore both General Python AST checks and FinTech/Banking security rules with CWE, OWASP, and PCI DSS mappings.</p></div></div>
       {!rules && <p className="notice" role="status">{failed ? 'The rule catalog could not be loaded. Check that the API is running.' : 'Loading checks…'}</p>}
       <div className="rules-grid">
         {rules?.map((rule) => (
           <article className="panel rule-card" key={rule.id}>
-            <div><span className="tag">{rule.id}</span><Severity value={rule.severity} /></div>
-            <h2><Icon name="shield" />{rule.title}</h2><p>{rule.risk}</p>
+            <div>
+              <span className="tag">{rule.id}</span>
+              <span className="tag">{rule.category}</span>
+              <Severity value={rule.severity} />
+            </div>
+            <h2><Icon name="shield" />{rule.title}</h2>
+            <p>{rule.risk}</p>
+            {rule.financial_impact && <p className="financial-impact-text"><strong>Financial impact:</strong> {rule.financial_impact}</p>}
+            {rule.standards?.length > 0 && (
+              <div className="standards-row">
+                {rule.standards.map((std) => <span className="std-chip" key={std}>{std}</span>)}
+              </div>
+            )}
             <details className="rule-guidance">
               <summary>How to fix it</summary>
               <p>{rule.fix}</p>

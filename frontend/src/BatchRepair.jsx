@@ -3,7 +3,7 @@ import { parseError, previewAllRepairs } from './api';
 import { DnaButton } from './DnaButton';
 import { Icon } from './Icon';
 
-export function BatchRepair({ analysis, stale, applyPatch }) {
+export function BatchRepair({ analysis, stale, applyPatch, mode = 'general' }) {
   const request = useRef(null);
   const [patch, setPatch] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -18,7 +18,7 @@ export function BatchRepair({ analysis, stale, applyPatch }) {
     setBusy(true);
     setError('');
     try {
-      setPatch(await previewAllRepairs(analysis.source, controller.signal));
+      setPatch(await previewAllRepairs(analysis.source, controller.signal, mode));
     } catch (problem) {
       if (!controller.signal.aborted) setError(parseError(problem).message);
     } finally {

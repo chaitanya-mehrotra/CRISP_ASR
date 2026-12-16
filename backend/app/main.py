@@ -5,13 +5,17 @@ from fastapi.responses import JSONResponse
 
 from .auth import router as auth_router
 
+from .core.benchmark import run_benchmark
 from .core.parser import inspect_source
 from .core.repair import UnsupportedRepair, preview_available_repairs, preview_repair
 from .core.verification import RepairValidationError
-from .core.rules import RULES
+from .core.rules import all_rules
 from .schemas import BatchRepairPreview, ParseResult, RepairPreview, RepairRequest, RuleInfo, SourceRequest
 
-app = FastAPI(title="CRISPR-ASR", version="0.1.0")
+app = FastAPI(
+    title="CRISPR-ASR: FinTech & Banking Security Platform",
+    version="0.2.0",
+)
 app.include_router(auth_router)
 
 
@@ -28,14 +32,14 @@ def health() -> dict[str, str]:
 
 
 @app.get("/api/rules", response_model=list[RuleInfo])
-def list_rules() -> list:
-    return list(RULES.values())
+def list_rules(mode: str = "general") -> list:
+    return all_rules(mode=mode)
 
 
 @app.post("/api/parse", response_model=ParseResult)
 def parse_source(request: SourceRequest) -> dict:
     try:
-        return inspect_source(request.source)
+        return inspect_source(request.source, mode=request.mode)
     except SyntaxError as error:
         raise HTTPException(
             status_code=422,
@@ -50,7 +54,7 @@ def parse_source(request: SourceRequest) -> dict:
 @app.post("/api/repair-preview", response_model=RepairPreview)
 def repair_preview(request: RepairRequest) -> dict:
     try:
-        return preview_repair(request.source, request.rule_id, request.line, request.column)
+        return preview_repair(request.source, request.rule_id, request.line, request.column, mode=request.mode)
     except UnsupportedRepair as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
     except RepairValidationError as error:
@@ -62,10 +66,15 @@ def repair_preview(request: RepairRequest) -> dict:
 @app.post("/api/repair-preview/all", response_model=BatchRepairPreview)
 def batch_repair_preview(request: SourceRequest) -> dict:
     try:
-        return preview_available_repairs(request.source)
+        return preview_available_repairs(request.source, mode=request.mode)
     except UnsupportedRepair as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
     except RepairValidationError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
     except (SyntaxError, RecursionError, ValueError) as error:
         raise HTTPException(status_code=422, detail="Source could not be parsed for repair.") from error
+
+
+@app.get("/api/benchmark")
+def get_benchmark_results() -> dict:
+    return run_benchmark()

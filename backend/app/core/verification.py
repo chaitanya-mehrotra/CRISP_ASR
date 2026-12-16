@@ -10,14 +10,14 @@ class RepairValidationError(ValueError):
     pass
 
 
-def verify_candidate(source: str, original: list[dict], selected: dict | list[dict]) -> dict:
+def verify_candidate(source: str, original: list[dict], selected: dict | list[dict], mode: str = "general") -> dict:
     try:
         tree = ast.parse(source)
         compile(tree, "<repair preview>", "exec", dont_inherit=True)
     except (SyntaxError, ValueError, RecursionError) as error:
         raise RepairValidationError("The candidate did not pass Python syntax and compilation checks.") from error
 
-    remaining = find_weaknesses(tree, source)
+    remaining = find_weaknesses(tree, source, mode=mode)
     def fingerprint(finding: dict) -> tuple[str, str]:
         return finding["id"], finding["call"]
 

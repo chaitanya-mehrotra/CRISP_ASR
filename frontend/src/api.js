@@ -1,7 +1,7 @@
 import axios from 'axios';
 
-export async function parseSource(source) {
-  const response = await axios.post('/api/parse', { source }, { timeout: 10000 });
+export async function parseSource(source, mode = 'general') {
+  const response = await axios.post('/api/parse', { source, mode }, { timeout: 10000 });
   return response.data;
 }
 
@@ -13,14 +13,15 @@ export function parseError(error) {
   return { message: 'Could not reach the parser. Check that FastAPI is running on port 8000.' };
 }
 
-export async function fetchRules(signal) {
-  const response = await axios.get('/api/rules', { signal, timeout: 10000 });
+export async function fetchRules(signal, mode = 'fintech') {
+  const response = await axios.get('/api/rules', { params: { mode }, signal, timeout: 10000 });
   return response.data;
 }
 
-export async function previewRepair(source, finding, signal) {
+export async function previewRepair(source, finding, signal, mode = 'general') {
   const response = await axios.post('/api/repair-preview', {
     source,
+    mode,
     rule_id: finding.id,
     line: finding.line,
     column: finding.column,
@@ -41,7 +42,12 @@ export async function fetchParserHealth(signal) {
   return response.data.status === 'ok';
 }
 
-export async function previewAllRepairs(source, signal) {
-  const response = await axios.post('/api/repair-preview/all', { source }, { signal, timeout: 10000 });
+export async function previewAllRepairs(source, signal, mode = 'general') {
+  const response = await axios.post('/api/repair-preview/all', { source, mode }, { signal, timeout: 10000 });
+  return response.data;
+}
+
+export async function fetchBenchmark(signal) {
+  const response = await axios.get('/api/benchmark', { signal, timeout: 30000 });
   return response.data;
 }

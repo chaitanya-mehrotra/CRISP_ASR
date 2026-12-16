@@ -3,6 +3,7 @@ import { DnaButton } from './DnaButton';
 import { BatchRepair } from './BatchRepair';
 import { FindingCards } from './FindingCards';
 import { Icon } from './Icon';
+import { SecurityDashboard } from './SecurityDashboard';
 
 const elementLabels = {
   Module: 'Whole file',
@@ -44,7 +45,7 @@ const views = [
   ['types', 'Code breakdown'],
 ];
 
-export function ResultsPanel({ analysis, busy, stale, jumpToLine, applyPatch, view, setView }) {
+export function ResultsPanel({ analysis, busy, stale, jumpToLine, applyPatch, view, setView, mode }) {
   const { result, problem } = analysis ?? {};
 
   return (
@@ -71,12 +72,13 @@ export function ResultsPanel({ analysis, busy, stale, jumpToLine, applyPatch, vi
         )}
         {!busy && result && (
           <>
+            <SecurityDashboard analysis={analysis} mode={result.mode ?? mode} />
             <div className="metrics">
               <div><strong>{result.findings.length.toLocaleString()}</strong><span>Potential issues</span></div>
               <div><strong>{result.node_count.toLocaleString()}</strong><span>Code elements</span></div>
               <div><strong>{Object.keys(result.node_types).length.toLocaleString()}</strong><span>Element types</span></div>
             </div>
-            <BatchRepair key={analysis.id} {...{ analysis, stale, applyPatch }} />
+            <BatchRepair key={analysis.id} {...{ analysis, stale, applyPatch, mode: result.mode ?? mode }} />
             <details className="results-guide">
               <summary>What do these numbers mean?</summary>
               <p><strong>Potential issues</strong> are patterns to review. Open Findings to see the line, the reason it was flagged, and how to fix it.</p>
@@ -88,7 +90,7 @@ export function ResultsPanel({ analysis, busy, stale, jumpToLine, applyPatch, vi
                 <DnaButton key={id} aria-pressed={view === id} onClick={() => setView(id)}>{name}</DnaButton>
               ))}
             </div>
-            {view === 'findings' && <FindingCards key={analysis.id} findings={result.findings} source={analysis.source} {...{ stale, jumpToLine, applyPatch }} />}
+            {view === 'findings' && <FindingCards key={analysis.id} findings={result.findings} source={analysis.source} {...{ stale, jumpToLine, applyPatch, mode: result.mode ?? mode }} />}
             {view === 'outline' && (
               <div className="result-list">
                 {result.outline.length ? (

@@ -2,13 +2,15 @@ import React, { useRef, useState } from 'react';
 import { DnaButton } from './DnaButton';
 import { Editor } from './Editor';
 import { examples } from './examples';
+import { bankingExamples } from './bankingExamples';
 import { Icon } from './Icon';
 import { Helix } from './Helix';
 import { ResultsPanel } from './ResultsPanel';
+import { computeSecurityScore } from './SecurityDashboard';
 
 const maxSourceLength = 100_000;
 
-export function Workspace({ source, setSource, file, setFile, analyze, analysis, busy, resultView, setResultView }) {
+export function Workspace({ source, setSource, file, setFile, analyze, analysis, busy, resultView, setResultView, mode, setMode }) {
   const editorRef = useRef(null);
   const fileInput = useRef(null);
   const [pulse, setPulse] = useState(0);
@@ -17,7 +19,8 @@ export function Workspace({ source, setSource, file, setFile, analyze, analysis,
   const stale = analysis && (source !== analysis.source || file !== analysis.file);
 
   function chooseExample(event) {
-    const example = examples.find(({ name }) => name === event.target.value);
+    const selected = event.target.value;
+    const example = examples.find(({ name }) => name === selected) || bankingExamples.find(({ name }) => name === selected);
     if (!example) return;
     setFileError('');
     setFile(example.name);
@@ -100,24 +103,74 @@ export function Workspace({ source, setSource, file, setFile, analyze, analysis,
 
   function downloadReport() {
     const { result, repair } = analysis;
+    const { score, counts } = computeSecurityScore(result.findings);
+    const manualReview = result.findings.filter((f) => !f.repairable);
     const report = {
+      platform: 'CRISPR-ASR: FinTech & Banking Security Platform',
+      generated_at: new Date().toISOString(),
       file,
-      finding_count: result.findings.length,
-      findings: result.findings.map(({ id, title, line, column, severity, repair_mode }) => (
-        { id, title, line, column, severity, repair_mode }
+      analysis_mode: result.mode ?? mode,
+      summary: {
+        total_findings: result.findings.length,
+        severity_breakdown: counts,
+        financial_findings: result.findings.filter((f) => f.id.startsWith('FIN-')).length,
+        auto_repairable: result.findings.filter((f) => f.repairable).length,
+        manual_review_required: manualReview.length,
+        ast_posture_score: score,
+        score_formula: 'max(0, 100 - (25*Critical + 15*High + 8*Medium + 3*Low))',
+        disclaimer: 'Static AST posture score only; not a guarantee of financial security or PCI DSS compliance.',
+      },
+      findings: result.findings.map(({
+        id, title, category, severity, detection_type, line, column,
+        financial_impact, risk, fix, standards, repair_mode,
+      }) => ({
+        id, title, category, severity, detection_type, line, column,
+        financial_impact, explanation: risk, recommended_solution: fix,
+        standards, repair_mode,
+      })),
+      applied_repairs_and_verification: repair
+        ? {
+          before_findings: repair.before_findings,
+          after_findings: repair.remaining_findings,
+          repairs_applied: repair.repair_count,
+          new_findings: repair.new_findings,
+          target_resolved: repair.target_resolved,
+          changed_lines: repair.changed_lines,
+          checks: repair.checks,
+        }
+        : { status: 'No automated repair applied in this scan' },
+      unresolved_manual_review: manualReview.map(({ id, title, line, detection_type, financial_impact }) => (
+        { id, title, line, detection_type, financial_impact }
       )),
-      verification: repair ?? { status: 'No repair verified for this analysis' },
     };
-    download(JSON.stringify(report, null, 2), file.replace(/\.py$/i, '') + '-security-report.json', 'application/json');
+    download(JSON.stringify(report, null, 2), file.replace(/\.py$/i, '') + '-fintech-security-report.json', 'application/json');
   }
 
   return (
     <>
       <section className="workspace-hero" aria-labelledby="workspace-title">
         <div className="hero-content">
-          <p className="project-label"><Icon name="helix" size={15} /> Bioinspired EL</p>
-          <h1 id="workspace-title">Analysis workspace</h1>
-          <p className="hero-description">Inspired by CRISPR’s precise targeting, scan Python for security weaknesses, pinpoint the source, and see how to fix each finding.</p>
+          <p className="project-label"><Icon name="helix" size={15} /> FinTech & Banking Security Platform</p>
+          <h1 id="workspace-title">Security Analysis & Repair Workspace</h1>
+          <p className="hero-description">
+            AST-based vulnerability detection, financial risk explanation, deterministic repair preview, and syntax/re-scan verification for Python banking and payment applications.
+          </p>
+          <div className="mode-toggle" role="group" aria-label="Analysis mode">
+            <DnaButton
+              aria-pressed={mode === 'fintech'}
+              className={`mode-btn ${mode === 'fintech' ? 'active' : ''}`}
+              onClick={() => setMode('fintech')}
+            >
+              FinTech & Banking Security
+            </DnaButton>
+            <DnaButton
+              aria-pressed={mode === 'general'}
+              className={`mode-btn ${mode === 'general' ? 'active' : ''}`}
+              onClick={() => setMode('general')}
+            >
+              General Python Security
+            </DnaButton>
+          </div>
           <div className="action-bar">
             <input type="file" accept=".py,text/x-python" ref={fileInput} onChange={readFile} hidden />
             <DnaButton className="button secondary" disabled={reading} onClick={() => fileInput.current.click()}>
@@ -143,7 +196,12 @@ export function Workspace({ source, setSource, file, setFile, analyze, analysis,
             <label className="example-select">
               <select aria-label="Load example" value="" onChange={chooseExample} disabled={reading}>
                 <option value="" disabled>Load example</option>
-                {examples.map(({ name, label }) => <option key={name} value={name}>{label}</option>)}
+                <optgroup label="FinTech & Banking Demos">
+                  {bankingExamples.map(({ name, title }) => <option key={name} value={name}>{title} ({name})</option>)}
+                </optgroup>
+                <optgroup label="General Python Examples">
+                  {examples.map(({ name, label }) => <option key={name} value={name}>{label}</option>)}
+                </optgroup>
               </select>
               <Icon name="chevron" size={15} />
             </label>
@@ -152,10 +210,10 @@ export function Workspace({ source, setSource, file, setFile, analyze, analysis,
           <Editor editorRef={editorRef} value={source} onChange={setSource} />
           <footer className="editor-footer"><span>Python · {source.split('\n').length.toLocaleString()} lines</span>
             <DnaButton className="line-link" disabled={!source.length} onClick={() => download(source, file, "text/x-python;charset=utf-8")}>Download .py</DnaButton>
-            <DnaButton className="line-link" disabled={stale || busy || !analysis?.result} onClick={downloadReport}>Security report</DnaButton>
+            <DnaButton className="line-link" disabled={stale || busy || !analysis?.result} onClick={downloadReport}>Download Security Report</DnaButton>
           </footer>
         </section>
-        <ResultsPanel analysis={analysis} busy={busy} stale={stale} jumpToLine={jumpToLine} applyPatch={applyPatch} view={resultView} setView={setResultView} />
+        <ResultsPanel analysis={analysis} busy={busy} stale={stale} jumpToLine={jumpToLine} applyPatch={applyPatch} view={resultView} setView={setResultView} mode={mode} />
       </div>
     </>
   );

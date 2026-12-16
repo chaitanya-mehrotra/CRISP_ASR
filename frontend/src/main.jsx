@@ -4,6 +4,8 @@ import { fetchParserHealth, parseError, parseSource } from './api';
 import { History, RuleScope } from './ProjectViews';
 import { Icon } from './Icon';
 import { AccountPanel } from './AccountPanel';
+import { BankingDemo } from './BankingDemo';
+import { BenchmarkView } from './BenchmarkView';
 import { Workspace } from './Workspace';
 import { Sidebar } from './Sidebar';
 import { StudentGuide } from './StudentGuide';
@@ -11,6 +13,7 @@ import './styles.css';
 
 function App() {
   const [page, setPage] = useState('workspace');
+  const [mode, setMode] = useState('fintech');
   const [resultView, setResultView] = useState('findings');
   const [jumpPending, setJumpPending] = useState(false);
   const [source, setSource] = useState('');
@@ -22,13 +25,14 @@ function App() {
   const pending = useRef(false);
   const sequence = useRef(0);
 
-  const analyze = useCallback(async (source, file, repair = null) => {
+  const analyze = useCallback(async (source, file, repair = null, overrideMode = null) => {
     if (pending.current) return;
     pending.current = true;
     setBusy(true);
+    const activeMode = overrideMode ?? mode;
     const attempt = { id: ++sequence.current, time: new Date(), file };
     try {
-      const result = await parseSource(source);
+      const result = await parseSource(source, activeMode);
       setApi('Parser online');
       setAnalysis((previous) => ({
         id: attempt.id, source, file, result,
@@ -44,7 +48,7 @@ function App() {
       pending.current = false;
       setBusy(false);
     }
-  }, []);
+  }, [mode]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -57,12 +61,13 @@ function App() {
     return () => controller.abort();
   }, []);
 
-  function runDemo(example) {
+  function runDemo(example, targetMode = 'fintech') {
     setPage('workspace');
+    setMode(targetMode);
     setResultView('findings');
     setFile(example.name);
     setSource(example.source);
-    analyze(example.source, example.name);
+    analyze(example.source, example.name, null, targetMode);
   }
 
   function showFindings() {
@@ -86,7 +91,7 @@ function App() {
       <header className="app-header">
         <div className="brand">
           <span className="brand-icon"><Icon name="helix" size={22} /></span>
-          <div><strong>CRISPR-ASR</strong><span>HelixForge</span></div>
+          <div><strong>CRISPR-ASR</strong><span>FinTech &amp; Banking Security</span></div>
         </div>
         <div className="header-actions">
           <span className="api-status" data-online={api === 'Parser online'} role="status">
@@ -99,8 +104,10 @@ function App() {
         <Sidebar {...{ page, setPage, file, analysis, stale, busy, runDemo, showFindings }} />
         <main>
           {page === 'workspace' && (
-            <Workspace {...{ source, setSource, file, setFile, analyze, analysis, busy, resultView, setResultView }} />
+            <Workspace {...{ source, setSource, file, setFile, analyze, analysis, busy, resultView, setResultView, mode, setMode }} />
           )}
+          {page === 'banking-demo' && <BankingDemo onLoadDemo={(ex) => runDemo(ex, 'fintech')} busy={busy} />}
+          {page === 'benchmarks' && <BenchmarkView />}
           {page === 'history' && <History entries={entries} />}
           {page === 'rules' && <RuleScope />}
           {page === 'guide' && <StudentGuide {...{ runDemo, busy, setPage }} />}

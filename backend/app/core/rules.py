@@ -2,9 +2,11 @@
 
 import ast
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 
 from .context import IMPACT, ast_chain, input_origin, randomness_context
+from .fintech_repairs import choose_fintech_edit
+from .fintech_rules import FINTECH_RULES, find_fintech_weaknesses
 from .repair_templates import SourceEdit, shell_edit, weak_randomness_edit, yaml_edit
 from .symbols import Symbols
 
@@ -17,6 +19,11 @@ class Rule:
     risk: str
     fix: str
     example: str
+    category: str = "General Python Security"
+    financial_impact: str = ""
+    cwe: str = ""
+    standards: tuple[str, ...] = field(default_factory=tuple)
+    detection_type: str = "confirmed_pattern"
 
 
 RULES = {
@@ -180,7 +187,22 @@ def editor_columns(lines: list[str]) -> Callable[[int, int], int]:
     return column
 
 
-def find_weaknesses(tree: ast.Module, source: str, *, include_edits: bool = False) -> list[dict]:
+def all_rules(mode: str = "general") -> list[dict]:
+    rules = []
+    for rule in RULES.values():
+        data = asdict(rule)
+        data["cwe"] = rule.cwe or rule.id
+        data["standards"] = list(rule.standards) or [rule.id]
+        rules.append(data)
+    if mode == "fintech":
+        for rule in FINTECH_RULES.values():
+            data = asdict(rule)
+            data["standards"] = list(rule.standards)
+            rules.append(data)
+    return rules
+
+
+def find_weaknesses(tree: ast.Module, source: str, *, include_edits: bool = False, mode: str = "general") -> list[dict]:
     symbols = Symbols(tree)
     lines = source.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     column = editor_columns(lines)
@@ -208,6 +230,8 @@ def find_weaknesses(tree: ast.Module, source: str, *, include_edits: bool = Fals
             risk = "This command is written as a literal and still relies on shell interpretation. Review whether the shell is necessary."
         finding = {
             **asdict(RULES[rule_id]),
+            "cwe": RULES[rule_id].cwe or rule_id,
+            "standards": list(RULES[rule_id].standards) or [rule_id],
             "risk": risk,
             "call": path,
             "line": node.lineno,
@@ -224,4 +248,28 @@ def find_weaknesses(tree: ast.Module, source: str, *, include_edits: bool = Fals
         if include_edits:
             finding["_edit"] = edit
         findings.append(finding)
-    return sorted(findings, key=lambda item: (item["line"], item["column"]))
+
+    if mode == "fintech":
+        fintech_findings = find_fintech_weaknesses(tree, source, symbols, lines, column, choose_fintech_edit)
+        # Deduplicate generic CWE findings superseded by a FinTech rule on the same node/line
+        superseded_positions = {
+            (f["line"], f["column"], f["cwe"])
+            for f in fintech_findings
+            if f.get("cwe")
+        }
+        superseded_lines = {
+            (f["line"], "CWE-327" if f["id"] == "FIN-AUTH-003" else f["cwe"])
+            for f in fintech_findings
+            if f.get("cwe") in {"CWE-295", "CWE-327", "CWE-330", "CWE-916"}
+        }
+        findings = [
+            f for f in findings
+            if (f["line"], f["column"], f["id"]) not in superseded_positions
+            and (f["line"], f["id"]) not in superseded_lines
+        ]
+        for f in fintech_findings:
+            if not include_edits:
+                f.pop("_edit", None)
+        findings.extend(fintech_findings)
+
+    return sorted(findings, key=lambda item: (item["line"], item["column"], item["id"]))
